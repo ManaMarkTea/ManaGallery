@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require dirname(__DIR__) . '/src/gallery.php';
 require dirname(__DIR__) . '/src/updates.php';
 
 function check(bool $condition, string $message): void
@@ -43,6 +44,14 @@ try {
             check(str_contains($error->getMessage(), 'Untrusted'), $error->getMessage());
         }
     }
+    $limited = update_http_error(403, ['x-ratelimit-remaining' => '0', 'x-ratelimit-reset' => '1000600'], 1000000);
+    check($limited instanceof DomainException && str_contains($limited->getMessage(), 'about 10 minutes'), 'Rate limit was not explained: ' . $limited->getMessage());
+    $secondary = update_http_error(429, ['retry-after' => '60'], 1000000);
+    check($secondary instanceof DomainException && str_contains($secondary->getMessage(), 'about 1 minute)'), 'Retry-After was not explained');
+    check(update_http_error(403, ['x-ratelimit-remaining' => '12'], 1000000) instanceof RuntimeException, 'Ordinary 403 was treated as a rate limit');
+    check(update_http_error(401, []) instanceof DomainException, 'Rejected token was not explained');
+    check(update_http_error(500, []) instanceof RuntimeException, 'Server error was not a runtime failure');
+    check(!preg_grep('/^Authorization/', update_request_headers('api.github.com')), 'Token header sent without a configured token');
     echo "Update archive traversal, runtime-file and download-host checks passed.\n";
 } finally {
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

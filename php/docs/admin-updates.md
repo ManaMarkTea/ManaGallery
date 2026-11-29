@@ -25,6 +25,17 @@ be writable: staged releases, state and recovery copies live in its private
 'update_backup_tools' => '/absolute/path/to/native-backup-code',
 ```
 
+GitHub allows 60 unsigned API requests an hour per IP address, and on shared
+hosting other sites use the same allowance. When it runs out, Check and Deploy
+report when to try again. To give the updater its own limit, create a
+fine-grained token with public repository read access only and set:
+
+```php
+'update_github_token' => 'github_pat_...',
+```
+
+The token is sent only to `api.github.com`, never to release download hosts.
+
 The public root defaults to the app's `public` folder. Backup tools are skipped
 unless configured. Vendor dependencies are not replaced by these code-only
 releases; dependency changes need a separate reviewed maintenance step.

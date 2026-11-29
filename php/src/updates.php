@@ -31,6 +31,39 @@ function update_save(array $state): void
     }
 }
 
+// GitHub allows 60 unsigned API requests an hour per IP address, and shared
+// hosting shares that allowance with other sites. An optional read-only token
+// gives the updater its own limit; it is only ever sent to api.github.com.
+function update_request_headers(string $host): array
+{
+    $headers = ['Accept: application/vnd.github+json'];
+    $token = config()['update_github_token'] ?? null;
+    if ($host === 'api.github.com' && is_string($token) && preg_match('/^[A-Za-z0-9_]{20,255}$/D', $token)) {
+        $headers[] = 'Authorization: Bearer ' . $token;
+    }
+
+    return $headers;
+}
+
+function update_http_error(int $status, array $headers, ?int $now = null): Throwable
+{
+    $now ??= time();
+    $reset = (int)($headers['x-ratelimit-reset'] ?? 0);
+    $retry = $headers['retry-after'] ?? '';
+    if (in_array($status, [403, 429], true) && (($headers['x-ratelimit-remaining'] ?? null) === '0' || ctype_digit($retry))) {
+        $until = ctype_digit($retry) ? $now + (int)$retry : max($reset, $now);
+        $minutes = max(1, (int)ceil(($until - $now) / 60));
+
+        return new DomainException('The GitHub request limit for this server has been reached. Try again after ' . date('H:i T', $until)
+            . ' (about ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '). Nothing was changed.');
+    }
+    if ($status === 401) {
+        return new DomainException('GitHub rejected the update token in the gallery configuration. Replace or remove update_github_token.');
+    }
+
+    return new RuntimeException('GitHub returned HTTP ' . $status . '. Try again later.');
+}
+
 // HTTPS only. Follow redirects ourselves so a release cannot send requests to
 // arbitrary hosts, even if GitHub metadata is malformed.
 function update_fetch(string $url, int $limit): string
@@ -44,13 +77,17 @@ function update_fetch(string $url, int $limit): string
         }
         $body = '';
         $location = '';
+        $headers = [];
         $curl = curl_init($url);
         curl_setopt_array($curl, [CURLOPT_FOLLOWLOCATION => false, CURLOPT_CONNECTTIMEOUT => 15,
             CURLOPT_TIMEOUT => 90, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_USERAGENT => 'ManaGallery-Updater', CURLOPT_HTTPHEADER => ['Accept: application/vnd.github+json'],
-            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$location): int {
+            CURLOPT_USERAGENT => 'ManaGallery-Updater', CURLOPT_HTTPHEADER => update_request_headers($host),
+            CURLOPT_HEADERFUNCTION => static function ($curl, string $line) use (&$location, &$headers): int {
                 if (stripos($line, 'Location:') === 0) {
                     $location = trim(substr($line, 9));
+                }
+                if (preg_match('/^(x-ratelimit-remaining|x-ratelimit-reset|retry-after):\s*(\S+)/i', $line, $match)) {
+                    $headers[strtolower($match[1])] = $match[2];
                 }
 
                 return strlen($line);
@@ -77,7 +114,7 @@ function update_fetch(string $url, int $limit): string
             throw new DomainException('No published gallery release is available yet.');
         }
         if ($status !== 200) {
-            throw new RuntimeException('GitHub returned HTTP ' . $status . '. Try again later.');
+            throw update_http_error((int)$status, $headers);
         }
 
         return $body;
