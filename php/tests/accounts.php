@@ -83,6 +83,16 @@ verify(strlen($key) === 64 && !str_contains($key, 'fictional'), 'Throttle identi
 query('UPDATE attempts SET expires=1');
 take_attempt('fixture', 'fictional-address', 2, 3600);
 verify((int)query('SELECT count FROM attempts')->fetchColumn() === 1, 'Throttle expiry resets');
+take_attempt('fixture', 'fictional-address', 2, 3600);
+refund_attempt('fixture', 'fictional-address');
+verify((int)query('SELECT count FROM attempts')->fetchColumn() === 1, 'Refunded attempt is not counted');
+take_attempt('fixture', 'fictional-address', 2, 3600);
+verify(rejects(fn () => take_attempt('fixture', 'fictional-address', 2, 3600)), 'Throttle still enforced after a refund');
+query('DELETE FROM attempts');
+take_attempt('fixture', 'fictional-address', 2, 3600);
+refund_attempt('fixture', 'fictional-address');
+refund_attempt('fixture', 'fictional-address');
+verify((int)query('SELECT COUNT(*) FROM attempts')->fetchColumn() === 0, 'Refunding the only attempt clears it without going negative');
 verify(uploaded_media(['filename' => '../../config.local.php'], true) === null, 'Upload traversal rejected');
 validate_storage_budget(MEMBER_QUOTA - 1, GALLERY_QUOTA - 1, 1, DISK_RESERVE + 1);
 verify(rejects(fn () => validate_storage_budget(MEMBER_QUOTA, 0, 1, DISK_RESERVE + 1)), 'Member quota enforced');

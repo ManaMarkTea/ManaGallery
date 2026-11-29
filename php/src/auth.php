@@ -104,10 +104,15 @@ function sign_in(array $user, bool $count = true): void
         query('UPDATE users SET last_login=?,last_seen=?,login_count=login_count+1 WHERE id=?', [time(), time(), $user['id']]);
     }
 }
-function take_attempt(string $kind, string $identity, int $limit, int $seconds): void
+function attempt_key(string $kind, string $identity): string
 {
     $secret = query("SELECT value FROM settings WHERE key='throttle_secret'")->fetchColumn();
-    $key = hash_hmac('sha256', $kind . ':' . $identity, $secret);
+
+    return hash_hmac('sha256', $kind . ':' . $identity, $secret);
+}
+function take_attempt(string $kind, string $identity, int $limit, int $seconds): void
+{
+    $key = attempt_key($kind, $identity);
     $count = with_write(function () use ($key, $seconds) {
         query('DELETE FROM attempts WHERE expires < ?', [time()]);
         $row = query('SELECT count,expires FROM attempts WHERE key=?', [$key])->fetch();
@@ -123,6 +128,16 @@ function take_attempt(string $kind, string $identity, int $limit, int $seconds):
     if ($count > $limit) {
         throw new DomainException('Too many attempts. Please try again later.');
     }
+}
+// Give back an attempt that did not do the work it was limiting, such as an
+// update check that never reached GitHub. Never use this for sign-in failures.
+function refund_attempt(string $kind, string $identity): void
+{
+    $key = attempt_key($kind, $identity);
+    with_write(function () use ($key) {
+        query('DELETE FROM attempts WHERE key=? AND count<=1', [$key]);
+        query('UPDATE attempts SET count=count-1 WHERE key=? AND count>1', [$key]);
+    });
 }
 function password_algorithm(): string|int
 {

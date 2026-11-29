@@ -286,7 +286,13 @@ function update_action(string $path, ?array $user, $siteLock): never
         $state = update_state();
         if ($path === '/admin/updates/check') {
             take_attempt('update-check', (string)$user['id'], 10, 3600);
-            $state['candidate'] = update_latest();
+            try {
+                $state['candidate'] = update_latest();
+            } catch (Throwable $error) {
+                // Only checks that return a release count toward the hourly limit.
+                refund_attempt('update-check', (string)$user['id']);
+                throw $error;
+            }
             update_save($state);
             $_SESSION['notice'] = 'Checked GitHub for the latest published release.';
         } else {
