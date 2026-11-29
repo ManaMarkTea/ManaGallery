@@ -285,7 +285,7 @@ function update_action(string $path, ?array $user, $siteLock): never
     try {
         $state = update_state();
         if ($path === '/admin/updates/check') {
-            take_attempt('update-check', (string)$user['id'], 10, 3600);
+            take_attempt('update-check', (string)$user['id'], 60, 3600);
             try {
                 $state['candidate'] = update_latest();
             } catch (Throwable $error) {
