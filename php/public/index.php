@@ -74,6 +74,16 @@ try {
     if (in_array($method, ['GET', 'HEAD'], true) && preg_match('~^/site-icon/([a-f0-9]{64})\.png$~D', $path, $matches)) {
         serve_gallery_icon($matches[1], $method);
     }
+    if (in_array($method, ['GET', 'HEAD'], true) && $path === '/ads.txt') {
+        $publisher = site_settings()['adsensePublisherId'];
+        if ($publisher === '') {
+            http_response_code(404);
+            exit('Not found');
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: public, max-age=3600');
+        exit($method === 'HEAD' ? '' : 'google.com, ' . $publisher . ", DIRECT, f08c47fec0942fa0\n");
+    }
     $earlierTiming = ['bootstrap' => $bootstrapMs, 'guard' => $guardMs, 'redirects' => (hrtime(true) - $redirectsStarted) / 1e6];
     $sessionStarted = hrtime(true);
     start_session($mediaRequest);

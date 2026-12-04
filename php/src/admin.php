@@ -58,6 +58,11 @@ function clear_recent_application_errors(): void
     }
 }
 
+function valid_adsense_publisher_id(string $id): bool
+{
+    return (bool)preg_match('/^pub-[0-9]{10,20}$/D', $id);
+}
+
 function site_settings(): array
 {
     $values = query("SELECT key,value FROM settings WHERE key <> 'galleryIcon'")->fetchAll(PDO::FETCH_KEY_PAIR);
@@ -74,6 +79,7 @@ function site_settings(): array
         'galleryQuotaMiB' => (int)($values['galleryQuotaMiB'] ?? 2048),
         'analyticsId' => preg_match('/^G-[A-Z0-9]{6,20}$/D', $values['analyticsId'] ?? '') ? $values['analyticsId'] : '',
         'analyticsEnabled' => ($values['analyticsEnabled'] ?? 'false') === 'true',
+        'adsensePublisherId' => valid_adsense_publisher_id($values['adsensePublisherId'] ?? '') ? $values['adsensePublisherId'] : '',
         'discordInvite' => valid_discord_invite($discordInvite) ? $discordInvite : '',
     ];
 }
@@ -272,6 +278,19 @@ function admin_action(string $path, array $user, array $all): bool
         redirect_to('/admin/users');
     }
     if ($path === '/admin/settings') {
+        if (param($_POST, 'section') === 'advertising') {
+            $id = strtolower(trim(param($_POST, 'adsensePublisherId')));
+            $id = str_starts_with($id, 'ca-pub-') ? substr($id, 3) : $id;
+            if ($id !== '' && !valid_adsense_publisher_id($id)) {
+                throw new DomainException('Enter an AdSense publisher ID such as pub-1234567890123456.');
+            }
+            with_write(function () use ($id, $user) {
+                query('INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', ['adsensePublisherId', $id]);
+                log_activity((int)$user['id'], 'Advertising settings updated', 'site');
+            });
+            $_SESSION['notice'] = 'Advertising settings saved.';
+            redirect_to('/admin/settings');
+        }
         if (param($_POST, 'section') === 'analytics') {
             $id = strtoupper(param($_POST, 'analyticsId'));
             if ($id !== '' && !preg_match('/^G-[A-Z0-9]{6,20}$/D', $id)) {

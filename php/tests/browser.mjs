@@ -103,6 +103,14 @@ try{
   assert.equal(await page.getByLabel('Site name',{exact:true}).inputValue(),'My new gallery');
   assert.equal(await page.locator('.main-nav a').filter({hasText:'Discord'}).getAttribute('href'),'https://discord.gg/fixtureInvite');
   assert(await page.getByRole('link',{name:'My new gallery home',exact:true}).isVisible());
+  assert.equal((await page.request.get('/ads.txt')).status(),404);
+  await page.getByLabel('AdSense publisher ID',{exact:true}).fill('ca-pub-1234567890123456');
+  await page.getByRole('button',{name:'Save advertising settings',exact:true}).click();
+  await page.getByRole('status').filter({hasText:'Advertising settings saved.'}).waitFor();
+  assert.equal(await page.getByLabel('AdSense publisher ID',{exact:true}).inputValue(),'pub-1234567890123456');
+  assert.equal(await page.locator('meta[name="google-adsense-account"]').getAttribute('content'),'ca-pub-1234567890123456');
+  const adsTxt=await page.request.get('/ads.txt');assert.equal(adsTxt.status(),200);
+  assert.equal(await adsTxt.text(),'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n');
   const memberContext=await browser.newContext({baseURL:'http://127.0.0.1:8082'});
   const member=await memberContext.newPage();await register(member,'gallery_member');
   assert.equal((await member.request.post('/upload',{form:{title:'forged'}})).status(),403);
