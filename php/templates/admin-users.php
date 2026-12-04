@@ -14,12 +14,21 @@ $memberFilters = [
 ];
 $memberChoice = function (string $key) use ($memberFilters): string {
     $value = param($_GET, $key);
+
     return isset($memberFilters[$key][1][$value]) ? $value : '';
 };
 $seen = $memberChoice('seen');
 $members = array_filter(managed_accounts(), function ($u) use ($memberChoice, $memberActive, $memberSignedIn, $seen) {
     $source = $u['id'] === null ? 'imported' : ($u['source'] === 'Migrated gallery account' ? 'migrated' : 'local');
     $artwork = $u['uploads'] + $u['archive'];
+    $hasContent = match ($memberChoice('content')) {
+        'uploads' => $u['uploads'] > 0,
+        'archive' => $u['archive'] > 0,
+        'any' => $artwork > 0,
+        'none' => $artwork === 0,
+        default => true,
+    };
+
     return (!param($_GET, 'q') || mb_stripos($u['username'], param($_GET, 'q')) !== false)
       && ($memberChoice('review') !== 'flagged' || !preg_match('/[\p{L}\p{N}]/u', $u['username']) || str_contains($u['username'], '�'))
       && (!$memberChoice('role') || $u['role'] === $memberChoice('role'))
@@ -27,7 +36,7 @@ $members = array_filter(managed_accounts(), function ($u) use ($memberChoice, $m
       && (!$memberChoice('signin') || $memberSignedIn($u) === ($memberChoice('signin') === 'ever'))
       && ($seen === '' || ($seen === 'stale' ? $memberActive($u) < time() - 365 * 86400 : $memberActive($u) >= time() - (int)$seen * 86400))
       && (!$memberChoice('source') || $source === $memberChoice('source'))
-      && match ($memberChoice('content')) { 'uploads' => $u['uploads'] > 0, 'archive' => $u['archive'] > 0, 'any' => $artwork > 0, 'none' => $artwork === 0, default => true }
+      && $hasContent
       && (!$memberChoice('publishing') || (bool)$u['auto_approve'] === ($memberChoice('publishing') === 'auto'));
 });
 $memberSort = [
