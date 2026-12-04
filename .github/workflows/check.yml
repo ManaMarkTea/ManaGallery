@@ -1,6 +1,7 @@
 name: Gallery checks
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: '0 10 * * 1'
@@ -27,14 +28,6 @@ jobs:
         run: docker compose logs --tail 80
       - if: always()
         run: docker compose down --volumes
-  source:
-    if: github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - run: python3 scripts/check-source.py
   php:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -43,6 +36,8 @@ jobs:
         working-directory: php
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
