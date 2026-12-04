@@ -80,6 +80,11 @@ function site_settings(): array
         'analyticsId' => preg_match('/^G-[A-Z0-9]{6,20}$/D', $values['analyticsId'] ?? '') ? $values['analyticsId'] : '',
         'analyticsEnabled' => ($values['analyticsEnabled'] ?? 'false') === 'true',
         'adsensePublisherId' => valid_adsense_publisher_id($values['adsensePublisherId'] ?? '') ? $values['adsensePublisherId'] : '',
+        'adsEnabled' => ($values['adsEnabled'] ?? 'false') === 'true',
+        'adsGallery' => ($values['adsGallery'] ?? 'false') === 'true',
+        'adsGallerySlot' => preg_match('/^[0-9]{6,20}$/D', $values['adsGallerySlot'] ?? '') ? $values['adsGallerySlot'] : '',
+        'adsArtwork' => ($values['adsArtwork'] ?? 'false') === 'true',
+        'adsArtworkSlot' => preg_match('/^[0-9]{6,20}$/D', $values['adsArtworkSlot'] ?? '') ? $values['adsArtworkSlot'] : '',
         'discordInvite' => valid_discord_invite($discordInvite) ? $discordInvite : '',
     ];
 }
@@ -284,8 +289,25 @@ function admin_action(string $path, array $user, array $all): bool
             if ($id !== '' && !valid_adsense_publisher_id($id)) {
                 throw new DomainException('Enter an AdSense publisher ID such as pub-1234567890123456.');
             }
-            with_write(function () use ($id, $user) {
-                query('INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', ['adsensePublisherId', $id]);
+            $values = ['adsensePublisherId' => $id, 'adsEnabled' => isset($_POST['adsEnabled']) ? 'true' : 'false'];
+            foreach (['Gallery' => 'gallery', 'Artwork' => 'artwork page'] as $spot => $label) {
+                $slot = param($_POST, 'ads' . $spot . 'Slot');
+                if ($slot !== '' && !preg_match('/^[0-9]{6,20}$/D', $slot)) {
+                    throw new DomainException('Ad unit IDs are numbers only, such as 1234567890.');
+                }
+                if (isset($_POST['ads' . $spot]) && $slot === '') {
+                    throw new DomainException('Enter the ad unit ID for the ' . $label . ' spot before turning it on.');
+                }
+                $values['ads' . $spot] = isset($_POST['ads' . $spot]) ? 'true' : 'false';
+                $values['ads' . $spot . 'Slot'] = $slot;
+            }
+            if ($values['adsEnabled'] === 'true' && $id === '') {
+                throw new DomainException('Enter your AdSense publisher ID before showing ads.');
+            }
+            with_write(function () use ($values, $user) {
+                foreach ($values as $key => $value) {
+                    query('INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [$key, $value]);
+                }
                 log_activity((int)$user['id'], 'Advertising settings updated', 'site');
             });
             $_SESSION['notice'] = 'Advertising settings saved.';

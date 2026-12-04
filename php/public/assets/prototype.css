@@ -134,3 +134,8 @@ body:has(#image-viewer[open]) { overflow: hidden; }
 
 .gallery-brand-icon{width:36px;height:36px;object-fit:contain;flex-shrink:0}
 .admin-logo .gallery-brand-icon{width:30px;height:30px}
+.ad-slot { clear:both; max-width:970px; margin:28px auto 6px; padding-top:10px; border-top:1px solid var(--line); text-align:center; }
+.ad-label { margin:0 0 6px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#8796a4; }
+.ad-slot ins.adsbygoogle { display:block; }
+.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) { display:none; }
+.ad-preview { padding:18px; border:1px dashed #5b6976; border-radius:6px; color:#8796a4; font-size:12px; }

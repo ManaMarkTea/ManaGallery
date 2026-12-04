@@ -59,6 +59,7 @@ jobs:
       - run: php tests/notifications.php
       - run: php tests/discord-images.php
       - run: php tests/security.php
+      - run: php tests/ads.php
       - run: php tests/sessions.php
       - run: php tests/updates.php
       - run: php tests/storage-report.php

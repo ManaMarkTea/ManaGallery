@@ -3,6 +3,9 @@
   const id=source?.dataset.analyticsId;
   if(!/^G-[A-Z0-9]{6,20}$/.test(id||'')) return;
   const banner=document.getElementById('analytics-choice');
+  // With ads on, Google's consent message asks visitors where consent is required.
+  const googleConsent=source.dataset.consent==='google';
+  const consentRegions=['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH'];
   const key='bryce5-analytics-choice-v1';
   const privacySignal=navigator.globalPrivacyControl===true || navigator.doNotTrack==='1';
   let started=false;
@@ -20,6 +23,7 @@
     started=true;
     window.dataLayer=window.dataLayer||[];
     window.gtag=function(){window.dataLayer.push(arguments);};
+    if(googleConsent)window.gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',region:consentRegions,wait_for_update:500});
     window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     window.gtag('js',new Date());
     // Deliberately omit query strings, fragments, artwork titles and account data.
@@ -38,6 +42,10 @@
       clearCookies();
       if(started){window.gtag('consent','update',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});location.reload();}
     }
+  }
+  if(googleConsent){
+    if(!privacySignal && read()!=='decline')start();
+    return;
   }
   document.getElementById('analytics-allow')?.addEventListener('click',()=>choose(true));
   document.getElementById('analytics-decline')?.addEventListener('click',()=>choose(false));

@@ -20,6 +20,7 @@ if (!$mediaRequest) {
     require dirname(__DIR__) . '/src/actions.php';
     require dirname(__DIR__) . '/src/legacy.php';
     require dirname(__DIR__) . '/src/analytics.php';
+    require dirname(__DIR__) . '/src/ads.php';
     require dirname(__DIR__) . '/src/backups.php';
     require dirname(__DIR__) . '/src/updates.php';
     require dirname(__DIR__) . '/src/storage-report.php';
@@ -195,7 +196,12 @@ try {
         '/about' => 'About the community','/privacy' => 'Privacy','/login' => 'Sign in','/register' => 'Create account','/account','/account/password' => 'Your account','/upload' => 'Upload artwork',default => str_starts_with($path, '/admin') ? 'Administration' : 'Image gallery'
     }));
     $analytics = analytics_configuration($path, $user, $notFound);
-    if ($analytics) {
+    $liveHost = in_array(strtolower($_SERVER['HTTP_HOST'] ?? ''), config()['index_hosts'] ?? [], true);
+    $ad = $method === 'GET' ? ad_placement(site_settings(), $path, $user, $notFound, $liveHost) : null;
+    $scriptNonce = $ad && $ad['live'] ? base64_encode(random_bytes(18)) : '';
+    if ($scriptNonce !== '') {
+        header('Content-Security-Policy: ' . ads_content_security_policy($scriptNonce));
+    } elseif ($analytics) {
         header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' blob: https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; img-src 'self' blob: https://*.google-analytics.com https://*.googletagmanager.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     }
     $notice = $_SESSION['notice'] ?? '';

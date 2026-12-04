@@ -12,4 +12,5 @@
 <button type="submit" id="apply-filters">Apply filters</button>
 </form><p id="filter-status" class="filter-status" role="status" aria-live="polite"></p>
 <div id="gallery-results"><?php require __DIR__ . '/results.php'; ?></div>
+<?php require __DIR__ . '/ad.php'; ?>
 </section></div></main>
