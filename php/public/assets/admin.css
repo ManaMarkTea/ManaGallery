@@ -1094,3 +1094,33 @@
 .category-save-status[data-error] { color:#a02739; }
 
 .category-hidden-icon { display:inline-flex; vertical-align:middle; margin-left:6px; color:#64748b; }
+.update-warning {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border: 1px solid #c9a659;
+  border-left-width: 4px;
+  border-radius: 5px;
+  background: #3a3326;
+  color: #f3e6c8;
+}
+.update-warning h3,
+.update-warning p,
+.update-warning li {
+  color: #f3e6c8;
+}
+.update-warning h3 {
+  margin: 0 0 6px;
+}
+.update-warning a {
+  color: #ffd98a;
+}
+.update-warning .help {
+  color: #d8c79f;
+}
+.update-warning ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+.update-warning code {
+  word-break: break-all;
+}

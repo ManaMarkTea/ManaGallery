@@ -34,12 +34,22 @@ function update_save(array $state): void
 // GitHub allows 60 unsigned API requests an hour per IP address, and shared
 // hosting shares that allowance with other sites. An optional read-only token
 // gives the updater its own limit; it is only ever sent to api.github.com.
+// 'missing', 'invalid' or 'configured', for the Updates page.
+function update_github_token_status(): string
+{
+    $token = config()['update_github_token'] ?? null;
+    if ($token === null || $token === '') {
+        return 'missing';
+    }
+
+    return is_string($token) && preg_match('/^[A-Za-z0-9_]{20,255}$/D', $token) ? 'configured' : 'invalid';
+}
+
 function update_request_headers(string $host): array
 {
     $headers = ['Accept: application/vnd.github+json'];
-    $token = config()['update_github_token'] ?? null;
-    if ($host === 'api.github.com' && is_string($token) && preg_match('/^[A-Za-z0-9_]{20,255}$/D', $token)) {
-        $headers[] = 'Authorization: Bearer ' . $token;
+    if ($host === 'api.github.com' && update_github_token_status() === 'configured') {
+        $headers[] = 'Authorization: Bearer ' . config()['update_github_token'];
     }
 
     return $headers;
@@ -55,7 +65,8 @@ function update_http_error(int $status, array $headers, ?int $now = null): Throw
         $minutes = max(1, (int)ceil(($until - $now) / 60));
 
         return new DomainException('The GitHub request limit for this server has been reached. Try again after ' . date('H:i T', $until)
-            . ' (about ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '). Nothing was changed.');
+            . ' (about ' . $minutes . ' minute' . ($minutes === 1 ? '' : 's') . '). Nothing was changed.'
+            . (update_github_token_status() === 'configured' ? '' : ' Other sites on this server share the same limit; add a GitHub token as shown on this page to give the gallery its own.'));
     }
     if ($status === 401) {
         return new DomainException('GitHub rejected the update token in the gallery configuration. Replace or remove update_github_token.');

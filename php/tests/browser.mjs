@@ -84,6 +84,10 @@ try{
   assert.equal(await page.getByRole('button',{name:/already on Google Drive/}).count(),0);
   await page.goto('/admin/health');
   assert(await page.getByText('PHP version',{exact:true}).isVisible());
+  await page.goto('/admin/updates');
+  assert(await page.getByRole('heading',{name:'Add a GitHub token so update checks keep working',exact:true}).isVisible());
+  assert.equal(await page.getByRole('link',{name:/Fine-grained tokens/}).getAttribute('href'),'https://github.com/settings/personal-access-tokens/new');
+  await page.goto('/admin/health');
   const phpVersion=execFileSync(php,['-r','echo PHP_VERSION;'],{encoding:'utf8'});
   assert(await page.getByText(phpVersion,{exact:true}).isVisible());
   assert(await page.getByText('SQLite version',{exact:true}).isVisible());

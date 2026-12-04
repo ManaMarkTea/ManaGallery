@@ -1,8 +1,17 @@
 <?php $update = update_state();
 $candidate = $update['candidate'] ?? null;
-$installed = $update['installed'] ?? null; ?>
+$installed = $update['installed'] ?? null;
+$tokenStatus = update_github_token_status(); ?>
 <section class="prototype-panel"><h2>Gallery updates</h2>
 <p>Install published ManaGallery releases from GitHub. Your database, artwork and settings stay in place. The current code is saved before replacement, and a failed code switch rolls back automatically.</p>
+<?php if ($tokenStatus !== 'configured'): ?>
+<div class="update-warning" role="note"><h3><?= $tokenStatus === 'invalid' ? 'The GitHub token in config.local.php is not valid' : 'Add a GitHub token so update checks keep working' ?></h3>
+<p><?= $tokenStatus === 'invalid' ? 'The update_github_token value is not a GitHub token, so update checks are sent without one.' : 'Without a token, GitHub allows 60 requests an hour per server address. On shared hosting every other site on the same server uses that allowance too, so Check for updates can fail with “request limit reached” even when you rarely use it.' ?> A token gives this gallery its own limit of 5,000 an hour.</p>
+<ol><li>On GitHub, open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Settings › Developer settings › Fine-grained tokens ↗</a> and generate a new token.</li>
+<li>Under <strong>Repository access</strong>, choose <strong>Public repositories (read-only)</strong>. No other permissions are needed, so the token cannot change anything.</li>
+<li>Add this line to <code>config.local.php</code> in the gallery's app folder, alongside the other settings:<br><code>'update_github_token' =&gt; 'github_pat_...',</code></li></ol>
+<p class="help">The token is only sent to api.github.com. It stays in the private config file, not in the database or backups. This notice disappears once a valid token is set.</p></div>
+<?php endif; ?>
 <p>Installed release: <strong><?= e($installed['tag'] ?? 'Not recorded yet') ?></strong></p>
 <form method="post" action="/admin/updates/check"><?= csrf_field() ?><button>Check for updates</button></form>
 <?php if ($candidate): ?>

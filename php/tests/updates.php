@@ -52,6 +52,8 @@ try {
     check(update_http_error(401, []) instanceof DomainException, 'Rejected token was not explained');
     check(update_http_error(500, []) instanceof RuntimeException, 'Server error was not a runtime failure');
     check(!preg_grep('/^Authorization/', update_request_headers('api.github.com')), 'Token header sent without a configured token');
+    check(update_github_token_status() === 'missing', 'Missing token was not reported');
+    check(str_contains($limited->getMessage(), 'add a GitHub token'), 'Rate limit did not point to the token instructions');
     echo "Update archive traversal, runtime-file and download-host checks passed.\n";
 } finally {
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
