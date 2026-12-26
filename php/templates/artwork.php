@@ -28,8 +28,10 @@ $displayImageUrl = media_url($artwork, !$isModel);
 <p><a href="<?= e(gallery_url(['software' => $artwork['software'] ?? 'bryce'])) ?>">Made with <?= e(SOFTWARE[$artwork['software'] ?? 'bryce'] ?? 'Other software') ?></a></p>
 <p>Created by <a class="artist-link" href="<?= e(gallery_url(['artist' => $artwork['author'] ?? ''])) ?>"><strong><?= e($artwork['author'] ?: 'Community artist') ?></strong></a></p>
 <p class="artwork-description"><?= e($artwork['description'] ?? '') ?></p>
-<div class="artwork-stats"><span><strong id="unique-view-count"><?= number_format((int)$artwork['views']) ?></strong>unique views</span>
-<?php if (!isset($artwork['ownerId'])): ?><span><strong><?= number_format((int)($artwork['archivedViews'] ?? 0)) ?></strong>unverified legacy hits</span><span><strong><?= e(number_format((float)($artwork['rating'] ?? 0), 1)) ?></strong>archived rating</span><?php endif; ?>
+<div class="artwork-stats"><span title="Historical view count imported from the original gallery"><strong><?= number_format((int)($artwork['archivedViews'] ?? 0)) ?></strong>Legacy Views</span>
+<span title="Distinct accounts and anonymous browsers; signing in merges anonymous visits"><strong id="unique-view-count"><?= number_format((int)$artwork['views']) ?></strong>Unique Views</span>
+<span title="Distinct signed-in accounts, included in Unique Views"><strong id="logged-in-view-count"><?= number_format(logged_in_views((int)$artwork['id'])) ?></strong>Logged In Views</span>
+<?php if (!isset($artwork['ownerId'])): ?><span><strong><?= e(number_format((float)($artwork['rating'] ?? 0), 1)) ?></strong>archived rating</span><?php endif; ?>
 <span><strong><?= e(substr($artwork['date'] ?? 'Unknown', 0, 10)) ?></strong>added</span></div>
 <div class="artwork-actions">
 <a class="button artwork-view-button" id="view-full" href="<?= e($displayImageUrl) ?>"><?= $isModel ? 'View preview image' : 'View full-size image' ?> ⛶</a>

@@ -112,14 +112,27 @@ verify(comment_reason('Reference https://example.com', true) === null, 'Trusted 
 verify(record_view(88, 'fictional-browser-a', null) === 1, 'First anonymous view');
 verify(record_view(88, 'fictional-browser-a', null) === 1, 'Browser view deduplicates');
 verify(record_view(88, 'fictional-browser-b', null) === 2, 'Second anonymous browser');
+verify(logged_in_views(88) === 0, 'Anonymous views do not count as logged in');
 verify(record_view(88, 'fictional-browser-a', 1) === 2, 'Account claim merges first guest');
 verify(record_view(88, 'fictional-browser-b', 1) === 1, 'One account across browsers merges guests');
 verify(record_view(88, 'fictional-browser-c', 1) === 1, 'New device same account deduplicates');
+verify(logged_in_views(88) === 1, 'One logged-in account across browsers');
 verify(record_view(88, 'fictional-browser-a', 2) === 2, 'Different account shared browser counts separately');
 verify(record_view(88, 'fictional-browser-a', null) === 2, 'Logout does not create new view');
+verify(logged_in_views(88) === 2, 'Different accounts count separately and persist after logout');
 verify(login_destination('https://evil.invalid') === '/account', 'External login redirect rejected');
 verify(login_destination('//evil.invalid') === '/account', 'Protocol-relative login redirect rejected');
 verify(login_destination('/art/5') === '/art/5', 'Local artwork login return accepted');
+verify(login_destination('/?sort=popular&page=2') === '/?sort=popular&page=2', 'Gallery login return keeps its filters');
+foreach (['/\\evil.invalid', "/\t/evil.invalid", "/\r\nX-Injected: 1", '/login', '/register?next=/art/5', '/logout', ''] as $destination) {
+    verify(login_destination($destination) === '/account', 'Unsafe or circular login return rejected');
+}
+$_SERVER['REQUEST_URI'] = '/art/5?tab=a';
+verify(login_href() === '/login?next=%2Fart%2F5%3Ftab%3Da', 'Sign-in link returns to the current page');
+$_SERVER['REQUEST_URI'] = '/login';
+$_GET['next'] = '/art/5';
+verify(login_href('/register') === '/register?next=%2Fart%2F5', 'Switching to registration keeps the return page');
+unset($_GET['next'], $_SERVER['REQUEST_URI']);
 verify(attachment_info(-1) === null && attachment_info(5, 'remote') === null, 'Invalid attachment selectors rejected');
 $mediaCatalogue = ['items' => [['id' => 88, 'title' => 'Fictional archive', 'image' => '/gallery/fixture.png', 'categoryId' => 1]], 'categories' => [['id' => 1, 'name' => 'Fictional category']]];
 $catalogueFile = $directory . '/media-catalogue.json';

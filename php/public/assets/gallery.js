@@ -83,6 +83,9 @@ const full = document.querySelector('#view-full');
 if (viewer && full && typeof viewer.showModal === 'function') {
   full.addEventListener('click', event => { event.preventDefault(); viewer.showModal(); });
   document.querySelector('#close-viewer').addEventListener('click', () => viewer.close());
+  viewer.querySelector('img').addEventListener('click', event => {
+    if (event.button === 0) viewer.close();
+  });
   for(const imageLink of document.querySelectorAll('[data-image-open]')){
     imageLink.addEventListener('click',event=>{event.preventDefault();viewer.showModal();});
   }

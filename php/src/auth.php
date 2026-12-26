@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+const SESSION_LIFETIME = 2592000;
+
 function start_session(bool $readOnly = false): void
 {
     $directory = private_directory() . '/sessions';
@@ -11,7 +13,7 @@ function start_session(bool $readOnly = false): void
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.use_trans_sid', '0');
-    ini_set('session.gc_maxlifetime', '1209600');
+    ini_set('session.gc_maxlifetime', (string)SESSION_LIFETIME);
     // Many shared hosts ship gc_probability=0 and rely on a system cron that
     // only cleans the default save path, so expired files in this private
     // directory are never removed. Run PHP's own cleanup on ~1% of requests.
@@ -23,7 +25,7 @@ function start_session(bool $readOnly = false): void
     if (!session_start($readOnly ? ['read_and_close' => true] : [])) {
         throw new RuntimeException('Could not start session');
     }
-    if (isset($_SESSION['issued']) && (int)$_SESSION['issued'] < time() - 1209600) {
+    if (isset($_SESSION['issued']) && (int)$_SESSION['issued'] < time() - SESSION_LIFETIME) {
         $_SESSION = [];
     }
     if (!$readOnly) {
@@ -69,6 +71,14 @@ function current_user(): ?array
     if ((int)($user['last_seen'] ?? 0) < time() - 60) {
         query('UPDATE users SET last_seen=? WHERE id=? AND (last_seen IS NULL OR last_seen < ?)', [time(), $user['id'], time() - 60]);
     }
+    // Each signed-in visit restarts the sign-in window; read-only media requests have already closed the session.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        if ((int)($_SESSION['issued'] ?? 0) < time() - 60) {
+            $_SESSION['issued'] = time();
+        }
+        $cookie = session_get_cookie_params();
+        setcookie(session_name(), session_id(), ['expires' => time() + SESSION_LIFETIME, 'path' => '/', 'secure' => $cookie['secure'], 'httponly' => true, 'samesite' => 'Lax']);
+    }
 
     return $user;
 }
@@ -80,7 +90,7 @@ function redirect_to(string $path): never
 function require_user(?array $user): array
 {
     if (!$user) {
-        redirect_to('/login');
+        redirect_to(($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' ? '/login?next=' . rawurlencode($_SERVER['REQUEST_URI']) : '/login');
     }
 
     return $user;

@@ -6,6 +6,10 @@ function unique_views(int $artwork): int
 {
     return (int)query('SELECT COUNT(*) FROM artwork_viewers WHERE artwork_id=? AND claimed_by IS NULL', [$artwork])->fetchColumn();
 }
+function logged_in_views(int $artwork): int
+{
+    return (int)query("SELECT COUNT(*) FROM artwork_viewers WHERE artwork_id=? AND claimed_by IS NULL AND viewer_key LIKE 'u:%'", [$artwork])->fetchColumn();
+}
 function record_view(int $artwork, string $browser, ?int $user): int
 {
     $browserKey = 'b:' . hash('sha256', $browser);
@@ -61,5 +65,17 @@ function community_action(string $path, array $user, array $all): bool
 }
 function login_destination(string $value): string
 {
-    return preg_match('~^/(?:art/[1-9][0-9]*|upload|account)$~D', $value) ? $value : '/account';
+    // Only same-site paths: no scheme, no "//host", and no backslashes or control characters browsers may normalize.
+    if (strlen($value) > 2048 || !preg_match('~^/(?!/)[!-\[\]-\~]*$~D', $value)) {
+        return '/account';
+    }
+
+    return in_array(parse_url($value, PHP_URL_PATH), ['/login', '/register', '/logout'], true) ? '/account' : $value;
+}
+function login_href(string $page = '/login'): string
+{
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    $next = login_destination(in_array($path, ['/login', '/register'], true) ? param($_POST, 'next', param($_GET, 'next')) : ($_SERVER['REQUEST_URI'] ?? ''));
+
+    return $next === '/account' ? $page : $page . '?next=' . rawurlencode($next);
 }

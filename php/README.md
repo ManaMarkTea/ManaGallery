@@ -53,7 +53,7 @@ For a fresh installation, register a **new account** at `/register`, then grant 
 
 Or use `php scripts/promote-admin.php USERNAME` on other systems. Refresh the page to see Admin. No sudo or default admin password is needed; the first registrant is **not** automatically an admin.
 
-The database is `storage/php-gallery.sqlite`; sessions and uploads also stay under private `storage/`. Override with `RENDERGALLERY_PHP_DATA_DIR` only for a separate persistent private directory. Account role, disabled status and credential version are rechecked on each request. Password changes invalidate other sessions. Never expose `storage/` or commit it. Back up SQLite consistently together with uploads before any public trial; see [shared-hosting setup](docs/shared-hosting.md) for optional backup tools.
+The database is `storage/php-gallery.sqlite`; sessions and uploads also stay under private `storage/`. Override with `RENDERGALLERY_PHP_DATA_DIR` only for a separate persistent private directory. Account role, disabled status and credential version are rechecked on each request. Password changes invalidate other sessions. Sign-ins last 30 days and each signed-in page visit restarts that window. Never expose `storage/` or commit it. Back up SQLite consistently together with uploads before any public trial; see [shared-hosting setup](docs/shared-hosting.md) for optional backup tools.
 
 The local portable PHP config and setup script include the required SQLite/GD extensions and 10/12 MiB upload/POST limits. Restart the PHP server after changing extensions. Shared hosting needs the same extensions and limits. GIFs remain displayable from the archive but are not accepted as new uploads. JPEG auto-orientation using EXIF is not currently implemented.
 
