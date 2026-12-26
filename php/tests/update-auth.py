@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(prefix='gallery-update-http-') as temporary:
                 except urllib.error.URLError:
                     time.sleep(0.1)
             status, headers, _ = request(anonymous, '/admin/updates')
-            assert status == 303 and headers['Location'] == '/login'
+            assert status == 303 and headers['Location'] == '/login?next=%2Fadmin%2Fupdates'
             for action in ['check', 'install']:
                 assert request(anonymous, '/admin/updates/' + action, {})[0] == 303
 
