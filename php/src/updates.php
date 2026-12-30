@@ -67,10 +67,22 @@ function update_github_token_status(): string
     return update_token_valid($token) ? 'configured' : 'invalid';
 }
 
+// Set once GitHub refuses the saved token in this request, so the updater
+// carries on without it instead of being locked out by an expired token.
+function update_token_rejected(?bool $rejected = null): bool
+{
+    static $state = false;
+    if ($rejected !== null) {
+        $state = $rejected;
+    }
+
+    return $state;
+}
+
 function update_request_headers(string $host, ?string $token = null): array
 {
     $headers = ['Accept: application/vnd.github+json'];
-    $token ??= update_github_token_status() === 'configured' ? update_github_token() : null;
+    $token ??= update_github_token_status() === 'configured' && !update_token_rejected() ? update_github_token() : null;
     if ($host === 'api.github.com' && $token !== null) {
         $headers[] = 'Authorization: Bearer ' . $token;
     }
@@ -169,6 +181,11 @@ function update_fetch(string $url, int $limit): string
         }
         if (in_array($status, [301, 302, 303, 307, 308], true) && $location !== '') {
             $url = $location;
+            continue;
+        }
+        if ($status === 401 && $host === 'api.github.com' && update_github_token_status() === 'configured' && !update_token_rejected()) {
+            update_token_rejected(true);
+            --$redirect;
             continue;
         }
         if ($status === 404) {
@@ -376,7 +393,8 @@ function update_action(string $path, ?array $user, $siteLock): never
                 throw $error;
             }
             update_save($state);
-            $_SESSION['notice'] = 'Checked GitHub for the latest published release.';
+            $_SESSION['notice'] = 'Checked GitHub for the latest published release.'
+                . (update_token_rejected() ? ' GitHub rejected the saved token, so the check ran without it. Paste a new token below.' : '');
         } else {
             take_attempt('update-password', (string)$user['id'], 5, 900);
             $hash = query('SELECT password FROM users WHERE id=?', [$user['id']])->fetchColumn();

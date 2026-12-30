@@ -55,6 +55,9 @@ try {
     check(update_github_token_status() === 'missing', 'Missing token was not reported');
     check(in_array('Authorization: Bearer github_pat_' . str_repeat('a', 30), update_request_headers('api.github.com', 'github_pat_' . str_repeat('a', 30)), true), 'Token being checked was not sent to GitHub');
     check(!preg_grep('/^Authorization/', update_request_headers('github.com', 'github_pat_' . str_repeat('a', 30))), 'Token sent to a download host');
+    update_token_rejected(true);
+    check(!preg_grep('/^Authorization/', update_request_headers('api.github.com')), 'Rejected token was sent again');
+    update_token_rejected(false);
     check(!update_token_valid('not a token!') && update_token_valid('github_pat_' . str_repeat('a', 30)), 'Token format check is wrong');
     check(str_contains($limited->getMessage(), 'add a GitHub token'), 'Rate limit did not point to the token instructions');
     echo "Update archive traversal, runtime-file and download-host checks passed.\n";
