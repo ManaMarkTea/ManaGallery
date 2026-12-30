@@ -87,6 +87,9 @@ try{
   await page.goto('/admin/updates');
   assert(await page.getByRole('heading',{name:'Add a GitHub token so update checks keep working',exact:true}).isVisible());
   assert.equal(await page.getByRole('link',{name:/Fine-grained tokens/}).getAttribute('href'),'https://github.com/settings/personal-access-tokens/new');
+  await page.getByLabel('GitHub token',{exact:true}).fill('not a token!');
+  await page.getByRole('button',{name:'Save token',exact:true}).click();
+  await page.getByRole('status').filter({hasText:'That does not look like a GitHub token'}).waitFor();
   await page.goto('/admin/health');
   const phpVersion=execFileSync(php,['-r','echo PHP_VERSION;'],{encoding:'utf8'});
   assert(await page.getByText(phpVersion,{exact:true}).isVisible());

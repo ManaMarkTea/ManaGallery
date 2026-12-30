@@ -34,25 +34,75 @@ function update_save(array $state): void
 // GitHub allows 60 unsigned API requests an hour per IP address, and shared
 // hosting shares that allowance with other sites. An optional read-only token
 // gives the updater its own limit; it is only ever sent to api.github.com.
+// A token saved from the Updates page lives beside the update state, outside
+// the public root and backups, and wins over config.local.php.
+function update_token_file(): string
+{
+    return update_directory() . '/github-token';
+}
+
+function update_github_token(): mixed
+{
+    $file = update_token_file();
+    if (is_file($file)) {
+        return trim((string)file_get_contents($file));
+    }
+
+    return config()['update_github_token'] ?? null;
+}
+
+function update_token_valid(mixed $token): bool
+{
+    return is_string($token) && preg_match('/^[A-Za-z0-9_]{20,255}$/D', $token) === 1;
+}
+
 // 'missing', 'invalid' or 'configured', for the Updates page.
 function update_github_token_status(): string
 {
-    $token = config()['update_github_token'] ?? null;
+    $token = update_github_token();
     if ($token === null || $token === '') {
         return 'missing';
     }
 
-    return is_string($token) && preg_match('/^[A-Za-z0-9_]{20,255}$/D', $token) ? 'configured' : 'invalid';
+    return update_token_valid($token) ? 'configured' : 'invalid';
 }
 
-function update_request_headers(string $host): array
+function update_request_headers(string $host, ?string $token = null): array
 {
     $headers = ['Accept: application/vnd.github+json'];
-    if ($host === 'api.github.com' && update_github_token_status() === 'configured') {
-        $headers[] = 'Authorization: Bearer ' . config()['update_github_token'];
+    $token ??= update_github_token_status() === 'configured' ? update_github_token() : null;
+    if ($host === 'api.github.com' && $token !== null) {
+        $headers[] = 'Authorization: Bearer ' . $token;
     }
 
     return $headers;
+}
+
+// Asks GitHub whether it accepts the token: 200 yes, 401 no, 0 unreachable.
+function update_token_check(string $token): int
+{
+    $curl = curl_init('https://api.github.com/rate_limit');
+    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 20, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_USERAGENT => 'ManaGallery-Updater', CURLOPT_HTTPHEADER => update_request_headers('api.github.com', $token)]);
+    $ok = curl_exec($curl);
+    $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    curl_close($curl);
+
+    return $ok === false ? 0 : (int)$status;
+}
+
+function update_save_token(string $token): void
+{
+    $file = update_token_file();
+    $old = umask(0077);
+    try {
+        if (file_put_contents($file . '.tmp', $token) !== strlen($token) || !chmod($file . '.tmp', 0600) || !rename($file . '.tmp', $file)) {
+            throw new RuntimeException('Cannot save the GitHub token.');
+        }
+    } finally {
+        umask($old);
+    }
 }
 
 function update_http_error(int $status, array $headers, ?int $now = null): Throwable
@@ -69,7 +119,7 @@ function update_http_error(int $status, array $headers, ?int $now = null): Throw
             . (update_github_token_status() === 'configured' ? '' : ' Other sites on this server share the same limit; add a GitHub token as shown on this page to give the gallery its own.'));
     }
     if ($status === 401) {
-        return new DomainException('GitHub rejected the update token in the gallery configuration. Replace or remove update_github_token.');
+        return new DomainException('GitHub rejected the gallery\'s update token. Paste a new one in the GitHub token box on this page.');
     }
 
     return new RuntimeException('GitHub returned HTTP ' . $status . '. Try again later.');
@@ -295,7 +345,28 @@ function update_action(string $path, ?array $user, $siteLock): never
     $installed = false;
     try {
         $state = update_state();
-        if ($path === '/admin/updates/check') {
+        if ($path === '/admin/updates/token') {
+            take_attempt('update-token', (string)$user['id'], 10, 900);
+            $token = is_string($_POST['token'] ?? null) ? trim($_POST['token']) : '';
+            if (param($_POST, 'remove') === '1') {
+                if (is_file(update_token_file()) && !unlink(update_token_file())) {
+                    throw new RuntimeException('Cannot remove the saved GitHub token.');
+                }
+                log_activity((int)$user['id'], 'Update token removed', 'GitHub');
+                $_SESSION['notice'] = 'Removed the saved GitHub token.';
+            } else {
+                if (!update_token_valid($token)) {
+                    throw new DomainException('That does not look like a GitHub token. Copy the whole token, starting github_pat_.');
+                }
+                $status = update_token_check($token);
+                if ($status === 401) {
+                    throw new DomainException('GitHub rejected that token. Check it was copied whole and has not expired. Nothing was saved.');
+                }
+                update_save_token($token);
+                log_activity((int)$user['id'], 'Update token saved', 'GitHub');
+                $_SESSION['notice'] = $status === 200 ? 'GitHub accepted the token and it is saved.' : 'Saved the token, but GitHub could not be reached to check it. Check for updates to try it.';
+            }
+        } elseif ($path === '/admin/updates/check') {
             take_attempt('update-check', (string)$user['id'], 60, 3600);
             try {
                 $state['candidate'] = update_latest();

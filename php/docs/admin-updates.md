@@ -28,11 +28,10 @@ be writable: staged releases, state and recovery copies live in its private
 GitHub allows 60 unsigned API requests an hour per IP address, and on shared
 hosting other sites use the same allowance. When it runs out, Check and Deploy
 report when to try again. To give the updater its own limit, create a
-fine-grained token with public repository read access only and set:
-
-```php
-'update_github_token' => 'github_pat_...',
-```
+fine-grained token with public repository read access only and paste it in
+the GitHub token box on Admin > Updates. GitHub checks it before it is saved, as
+`gallery-updates/github-token` (outside the public root and backups). A saved
+token wins over `'update_github_token'` in `config.local.php`, which still works.
 
 The token is sent only to `api.github.com`, never to release download hosts.
 
