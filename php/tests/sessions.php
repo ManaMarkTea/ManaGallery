@@ -25,7 +25,8 @@ start_session();
 check((int)ini_get('session.gc_probability') > 0, 'Session cleanup is enabled even when the host disables it');
 check((int)ini_get('session.gc_divisor') === 100, 'Session cleanup runs on a small share of requests');
 check(session_save_path() === realpath($data) . '/sessions', 'Sessions use the private directory');
-check(session_gc() >= 1, 'Cleanup removes expired session files');
+// start_session itself runs cleanup on 1% of calls, which may already have removed it.
+check(session_gc() >= 1 || !file_exists($expired), 'Cleanup removes expired session files');
 check(!file_exists($expired), 'Sessions older than 30 days are deleted');
 check(file_exists($recent), 'Sessions within 30 days are kept');
 echo "Session cleanup checks passed.\n";
